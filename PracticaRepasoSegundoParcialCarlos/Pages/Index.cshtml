@@ -1,0 +1,338 @@
+﻿@page
+@model IndexModel
+@* ================================================================
+   Index.cshtml  -  Vista (lo que ve el usuario)
+   Mezcla HTML con C# usando Razor (todo lo que empieza con arroba).
+
+   IMPORTANTE: @page SIEMPRE debe ser la primera línea del archivo;
+   si algo va antes, Razor marca error.
+   - @page  = indica que este archivo es una Razor Page con su propia URL.
+   - @model = conecta la vista con la clase IndexModel del .cs, así podemos
+              usar Model.Productos, Model.MensajeSistema, etc.
+
+   Los comentarios de Razor (arroba-asterisco ... asterisco-arroba) NO se
+   envían al navegador, a diferencia de los comentarios HTML que sí se ven
+   en "ver código fuente".
+   ================================================================ *@
+
+@{
+    // Título que aparece en la pestaña del navegador (lo usa _Layout.cshtml)
+    ViewData["Title"] = "Supermercado";
+}
+
+@* ================= ESTILOS =================
+   Se ponen aquí porque solo los usa esta página.
+   (También podrían ir en wwwroot/css/site.css) *@
+<style>
+    /* Fila roja para productos con existencia de 5 o menos (requisito 4).
+       !important es necesario porque Bootstrap (table-striped) ya pinta
+       el fondo de las filas y le ganaría a nuestro color. */
+    .fila-reabastecer td {
+        background-color: #f8d7da !important;
+        color: #842029;
+        font-weight: bold;
+    }
+
+    /* Etiqueta "Reabastecer" en forma de píldora roja */
+    .etiqueta-reabastecer {
+        background-color: #dc3545;
+        color: white;
+        padding: 2px 8px;
+        border-radius: 10px;
+        font-size: 0.8em;
+        margin-left: 6px;
+    }
+
+    /* ===================== ESTILOS DEL EASTER EGG ===================== */
+
+    /* PISTA del paso 1: texto pequeño que aparece debajo del select
+       cuando el usuario completa el primer paso.
+       display: none = oculto hasta que JavaScript lo muestre. */
+    #pistaEasterEgg {
+        display: none;
+        color: #6f42c1;
+        font-style: italic;
+        font-size: 0.9em;
+        margin-top: 4px;
+    }
+
+    /* BARRA con la firma "Página creada por Carlos Borja".
+       position: fixed + bottom: 0 la deja pegada al fondo aunque hagas scroll.
+       z-index alto para que quede encima de todo (incluido el footer del layout). */
+    #easterEgg {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        text-align: center;
+        padding: 10px;
+        background: linear-gradient(90deg, #6f42c1, #0d6efd);
+        color: white;
+        font-weight: bold;
+        font-size: 1.1em;
+        z-index: 9999;
+        display: none;
+    }
+
+    /* MODO FIESTA: esta clase se le agrega a la etiqueta body con JavaScript.
+       Cambia el fondo de TODA la página a un degradado de colores. */
+    .modo-fiesta {
+        background: linear-gradient(135deg, #ffe259, #ffa751, #ff6fd8) !important;
+    }
+
+    /* En modo fiesta los títulos cambian de color sin parar (animación "colores"). */
+    .modo-fiesta h4,
+    .modo-fiesta h5 {
+        animation: colores 1s infinite;
+        font-weight: bold;
+    }
+
+    /* ANIMACIÓN del cambio de color de los títulos: rojo -> verde -> azul -> rojo
+       (keyframes = los "cuadros clave" de la animación).
+       OJO: en un archivo .cshtml se escribe @@keyframes con DOBLE arroba,
+       porque Razor cree que una sola arroba es código C#. La doble arroba
+       le dice a Razor "esto es una arroba normal" y al navegador le llega una sola. */
+    @@keyframes colores {
+        0%   { color: red; }
+        33%  { color: green; }
+        66%  { color: blue; }
+        100% { color: red; }
+    }
+</style>
+
+@* ================= MENSAJE DEL SISTEMA =================
+   Muestra el SKU asignado, errores o confirmación de borrado (requisito 2).
+   Solo se dibuja si hay mensaje; si no, no aparece un cuadro vacío. *@
+@if (!string.IsNullOrEmpty(Model.MensajeSistema))
+{
+    <div class="alert alert-info">
+        @Model.MensajeSistema
+    </div>
+}
+
+@* "row" y "col-md-*" son de Bootstrap: ponen el formulario JUNTO al inventario
+   en pantallas medianas/grandes, y uno debajo del otro en celulares (requisito 3). *@
+<div class="row">
+
+    @* ================= FORMULARIO (requisito 1) =================
+       No tiene campo de SKU porque la base de datos lo genera sola. *@
+    <div class="col-md-4">
+        <h4>Registrar producto</h4>
+
+        @* method="post" envía los datos ocultos (no en la URL) y ejecuta OnPost() del .cs.
+           El tag helper de <form> agrega automáticamente un token antifalsificación
+           que Razor Pages exige en todos los POST (protección CSRF). *@
+        <form method="post">
+            <div class="form-group mb-2">
+                @* El "for" del label debe ser igual al "id" del input:
+                   así al hacer clic en el texto se enfoca el campo (accesibilidad). *@
+                <label for="nombre">Nombre:</label>
+                @* name="nombre" debe coincidir con el parámetro "nombre" de OnPost.
+                   required = el navegador no deja enviar el formulario vacío. *@
+                <input type="text" class="form-control" id="nombre" name="nombre" required />
+            </div>
+
+            <div class="form-group mb-2">
+                <label for="categoria">Categoría:</label>
+                @* id="categoria" lo usa también el JavaScript del easter egg *@
+                <select id="categoria" name="categoria" class="form-control" required>
+                    @* value="" hace que "required" funcione: obliga a elegir una opción real *@
+                    <option value="">Seleccione una categoría</option>
+
+                    @* Las opciones salen del diccionario del .cs en lugar de escribirlas a mano.
+                       ¿Por qué? Si agregas una categoría allá, aparece aquí sola
+                       y no hay riesgo de que los textos no coincidan. *@
+                    @foreach (var cat in Model.Categorias.Keys)
+                    {
+                        <option value="@cat">@cat</option>
+                    }
+                </select>
+                @* Pista del easter egg: aparece al completar el paso 1 *@
+                <div id="pistaEasterEgg">🤫 Algo se activó... ¿sabrás la palabra secreta?</div>
+            </div>
+
+            <div class="form-group mb-2">
+                <label for="precio">Precio:</label>
+                @* step="0.01" permite centavos; min="0.01" no deja precios en cero o negativos *@
+                <input type="number" step="0.01" min="0.01" class="form-control" id="precio" name="precio" required />
+            </div>
+
+            <div class="form-group mb-2">
+                <label for="existencia">Existencia:</label>
+                @* name="existencia" (singular) para que coincida con el parámetro de OnPost.
+                   min="0" porque no puede haber existencia negativa. *@
+                <input type="number" min="0" class="form-control" id="existencia" name="existencia" required />
+            </div>
+
+            <button type="submit" class="btn btn-primary mt-2">Agregar Producto</button>
+        </form>
+    </div>
+
+    @* ================= INVENTARIO POR CATEGORÍA (requisito 3) ================= *@
+    <div class="col-md-8">
+        <h4>Inventario</h4>
+
+        @* Requisito 5: si no hay ningún producto en ninguna tabla,
+           mostramos un mensaje amigable en lugar de tablas vacías. *@
+        @if (Model.Productos.Count == 0)
+        {
+            <div class="alert alert-warning">
+                🛒 El almacén está vacío por ahora. ¡Registra tu primer producto con el formulario!
+            </div>
+        }
+        else
+        {
+            @* Recorremos las categorías en el orden del diccionario
+               para generar UNA sección con su propia tabla por categoría. *@
+            foreach (var cat in Model.Categorias.Keys)
+            {
+                @* Where (LINQ) filtra la lista general y se queda solo con los productos
+                   de esta categoría. ToList() convierte el resultado en lista para poder contarla. *@
+                var productosCat = Model.Productos.Where(p => p.Categoria == cat).ToList();
+
+                @* Requisito 3: solo se muestran las categorías QUE TENGAN productos.
+                   "continue" salta a la siguiente categoría sin dibujar nada. *@
+                if (productosCat.Count == 0)
+                {
+                    continue;
+                }
+
+                <h5 class="mt-3">@cat</h5>
+                <table class="table table-bordered table-striped">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>SKU</th>
+                            <th>Nombre</th>
+                            <th>Precio</th>
+                            <th>Existencia</th>
+                            <th></th> @* Columna sin título para el botón Eliminar *@
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in productosCat)
+                        {
+                            // Requisito 4: guardamos la condición en una variable
+                            // para no repetir "item.Existencias <= 5" dos veces abajo.
+                            bool reabastecer = item.Existencias <= 5;
+
+                            @* Si hay que reabastecer, la fila recibe la clase CSS roja;
+                               si no, una clase vacía (se ve normal). *@
+                            <tr class="@(reabastecer ? "fila-reabastecer" : "")">
+                                <td>@item.SKU</td>
+                                <td>@item.Nombre</td>
+                                @* "N2" = número con 2 decimales y separador de miles (ej. 1,250.50).
+                                   Se usa en lugar de "C" porque "C" depende del idioma de la PC
+                                   y podría mostrar € u otro símbolo. *@
+                                <td>$@item.Precio.ToString("N2")</td>
+                                <td>
+                                    @item.Existencias
+                                    @if (reabastecer)
+                                    {
+                                        <span class="etiqueta-reabastecer">Reabastecer</span>
+                                    }
+                                </td>
+                                <td>
+                                    @* ===== BOTÓN ELIMINAR =====
+                                       Cada fila tiene su propio mini-formulario POST.
+                                       asp-page-handler="Eliminar" hace que se ejecute OnPostEliminar()
+                                       en lugar de OnPost() (que es el de agregar).
+                                       Se usa POST y no un enlace (GET) porque borrar modifica datos;
+                                       un GET podría ejecutarse por accidente (buscadores, precarga del navegador).
+                                       onsubmit + confirm() pide confirmación; si el usuario da "Cancelar",
+                                       return false detiene el envío. *@
+                                    <form method="post" asp-page-handler="Eliminar" class="d-inline"
+                                          onsubmit="return confirm('¿Eliminar @item.Nombre (@item.SKU)?');">
+                                        @* Inputs ocultos: el usuario no los ve, pero viajan al servidor
+                                           para que sepa QUÉ producto borrar y de QUÉ tabla. *@
+                                        <input type="hidden" name="sku" value="@item.SKU" />
+                                        <input type="hidden" name="categoria" value="@item.Categoria" />
+                                        <button type="submit" class="btn btn-danger btn-sm">Eliminar</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        }
+    </div>
+</div>
+
+@* 
+   Secuencia de 2 PASOS (tienen que hacerse en orden):
+     PASO 1: Dar 3 clics en la lista desplegable de "Categoría".
+             -> aparece una pista debajo del select.
+     PASO 2: Escribir la palabra secreta "carlos" en el campo "Nombre".
+             -> se activa el efecto sorpresa.
+   
+     - El fondo de la página cambia de color (modo fiesta).
+     - Los títulos cambian de color sin parar.
+     - Aparece la firma "Página creada por Carlos Borja".
+   La firma está oculta con CSS (display: none) hasta que JavaScript la muestra. *@
+<div id="easterEgg">✨ Página creada por Carlos Borja ✨</div>
+
+<script>
+   
+    // VARIABLES
+   
+    var clics = 0;                 // Cuenta los clics sobre la lista de categoría
+    var paso1Listo = false;        // Se vuelve true cuando el paso 1 está completo
+    var palabraSecreta = "carlos"; // Palabra que hay que escribir en el paso 2
+
+    // Buscamos en la página los elementos que vamos a usar, por su id
+    var selectCategoria = document.getElementById("categoria");
+    var inputNombre = document.getElementById("nombre");
+    var pista = document.getElementById("pistaEasterEgg");
+    var firma = document.getElementById("easterEgg");
+
+   
+    // PASO 1: 3 clics en la lista de categoría
+    // Se usa "mousedown" (cuando se presiona el botón del mouse) en vez de
+    // "click", porque en un select el click se comporta distinto.
+   
+   
+    selectCategoria.addEventListener("mousedown", function () {
+        clics = clics + 1;
+
+        if (clics >= 3) {
+            paso1Listo = true;             // Marca que ya se cumplió el paso 1
+            pista.style.display = "block"; // Muestra la pista para que sepa que va bien
+        }
+    });
+
+    
+    // PASO 2: escribir la palabra secreta en el campo Nombre
+    // El evento "input" se dispara CADA vez que cambia el texto
+    
+    inputNombre.addEventListener("input", function () {
+        // toLowerCase() pasa todo a minúsculas 
+        // trim() quita espacios al inicio y al final.
+        var texto = inputNombre.value.toLowerCase().trim();
+
+        // Solo funciona si el paso 1 ya se hizo. 
+        if (paso1Listo == true && texto == palabraSecreta) {
+            inputNombre.value = "";   // Borra la palabra para que no se guarde como producto
+            activarSorpresa();
+        }
+    });
+
+    
+    // EFECTO SORPRESA
+   
+    function activarSorpresa() {
+        // Le agrega la clase "modo-fiesta" a la etiqueta body (document.body).
+        // El CSS de esa clase cambia el fondo y los colores de los títulos.
+        document.body.classList.add("modo-fiesta");
+
+        // Muestra la firma (estaba oculta con display: none)
+        firma.style.display = "block";
+
+        // Oculta la pista 
+        pista.style.display = "none";
+
+        // Reinicia los pasos para poder repetir la secuencia 
+        clics = 0;
+        paso1Listo = false;
+    }
+</script>
+
